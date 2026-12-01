@@ -1,4 +1,5 @@
 const { CATEGORIES, DRINK_OPTIONS } = require("./menuOptions");
+const { STATUSES } = require("./orderStatus");
 
 const numericTypes = ["int", "long", "double", "decimal"];
 const integer = (minimum) => ({
@@ -79,9 +80,28 @@ const collectionValidators = {
       order_type: { enum: ["dine-in", "takeaway"] },
       payment: { enum: ["counter", "stripe"] },
       total: integer(0),
-      status: { enum: ["received", "completed"] },
+      status: { enum: STATUSES },
       table_id: nullableId,
       created_at: requiredString(40),
+      // Optional so orders created before status tracking stay valid without any migration.
+      status_updated_at: requiredString(40),
+      holds_table: { bsonType: "bool" },
+      status_history: {
+        bsonType: "array",
+        maxItems: 20,
+        items: {
+          bsonType: "object",
+          required: ["from", "status", "at", "actor_type", "actor_id", "note"],
+          properties: {
+            from: { oneOf: [{ bsonType: "null" }, { enum: STATUSES }] },
+            status: { enum: STATUSES },
+            at: requiredString(40),
+            actor_type: { enum: ["customer", "admin", "system"] },
+            actor_id: nullableId,
+            note: { bsonType: ["string", "null"], maxLength: 200 },
+          },
+        },
+      },
       items: {
         bsonType: "array",
         minItems: 1,

@@ -65,6 +65,7 @@ export async function api(path, { method = "GET", body } = {}) {
     const error = new Error((data && data.error) || "Something went wrong. Please try again.");
     error.status = res.status;
     error.code = data && data.code;
+    error.data = data;
     throw error;
   }
   return data;

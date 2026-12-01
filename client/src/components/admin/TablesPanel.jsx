@@ -18,7 +18,7 @@ function TablesPanel() {
 
   async function freeTable(table) {
     const ok = window.confirm(
-      `Free table ${table.number}? ${table.customer_name}'s order will be marked completed.`
+      `Free table ${table.number}? ${table.customer_name}'s order #${table.order_id} will be marked completed (this cannot be undone).`
     );
     if (!ok) return;
     setError("");

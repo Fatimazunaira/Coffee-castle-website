@@ -4,6 +4,8 @@ import { CartContext } from "../context/CartContext";
 import { AuthContext } from "../context/AuthContext";
 import { TableChoiceContext } from "../context/TableChoiceContext";
 import { api } from "../api";
+import { typeLabel, rs, statusLabel } from "../orderStatus";
+import StatusBadge from "../components/orders/StatusBadge";
 
 function Cart() {
   const { items, total, changeQty, removeItem, clearCart } =
@@ -83,11 +85,38 @@ function Cart() {
       <section className="cart-page">
         <div className="cart-done">
           <h2>Thank you, {name}!</h2>
-          <p>Your order #{placed.orderId} has been placed. Total: Rs. {placed.total}.</p>
-          {placed.table && <p>Your table is number {placed.table.number}.</p>}
-          <Link to="/" className="order-btn">
-            BACK TO HOME
-          </Link>
+          <p role="status">Your order has been placed and sent to our kitchen.</p>
+
+          <div className="placed-card">
+            <dl>
+              <dt>Order number</dt>
+              <dd>#{placed.orderId}</dd>
+              <dt>Total</dt>
+              <dd>{rs(placed.total)}</dd>
+              <dt>Order type</dt>
+              <dd>{typeLabel(placed.orderType)}</dd>
+              {placed.table && (
+                <>
+                  <dt>Your table</dt>
+                  <dd>Table {placed.table.number}</dd>
+                </>
+              )}
+              <dt>Status</dt>
+              <dd>
+                <StatusBadge status={placed.status || "received"} />
+                <span className="visually-hidden">{statusLabel(placed.status || "received")}</span>
+              </dd>
+            </dl>
+          </div>
+
+          <div className="placed-actions">
+            <Link to={`/orders/${placed.orderId}`} className="order-btn">
+              TRACK MY ORDER
+            </Link>
+            <Link to="/menu" className="order-btn secondary">
+              CONTINUE BROWSING
+            </Link>
+          </div>
         </div>
       </section>
     );

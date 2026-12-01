@@ -4,6 +4,9 @@ const { requireAdmin } = require("../middleware/auth");
 const { CATEGORIES } = require("../menuOptions");
 const { loadCart, showLine } = require("../cartLines");
 const { showItem } = require("./public");
+const { STATUSES, ACTIVE_STATUSES, STATUS_LABELS, isStatus, isActive } = require("../orderStatus");
+const { orderService } = require("../orderService");
+const { adminOrder } = require("../orderViews");
 
 const router = express.Router();
 router.use(requireAdmin);
@@ -136,7 +139,7 @@ router.get("/tables", async (req, res) => {
   res.json({ tables: await listTables() });
 });
 
-async function freeTable(tableId) {
+async function freeTable(tableId, adminUser) {
   const tables = collection("cafe_tables");
   const orders = collection("orders");
 
@@ -144,10 +147,19 @@ async function freeTable(tableId) {
   if (!table) return false;
 
   if (table.order_id != null) {
-    await orders.updateOne({ id: table.order_id }, { $set: { status: "completed" } });
+    const order = await orders.findOne({ id: table.order_id }, { projection: { _id: 0, id: 1, status: 1 } });
+    // The guest has left: an order that is still active is completed (with history), whatever stage it
+    // was at. An order that is already completed or cancelled keeps its status.
+    if (order && isActive(order.status)) {
+      await orderService.changeOrderStatus(order.id, "completed", {
+        actor: { type: "admin", id: adminUser.id },
+        note: "Table freed by admin",
+        force: true,
+      });
+    }
   }
 
-  // Only frees the table if nobody changed it in the meantime.
+  // Only frees the table if nobody changed it in the meantime (it must still hold the same order).
   await tables.updateOne({ id: tableId, order_id: table.order_id }, { $set: { order_id: null } });
 
   // A table from the old 10-table setup (it has no floor-plan position): once it is free, remove it.
@@ -158,10 +170,185 @@ async function freeTable(tableId) {
 
 router.post("/tables/:id/free", async (req, res) => {
   const id = asId(req.params.id);
-  if (!id || !(await freeTable(id))) {
+  if (!id || !(await freeTable(id, req.user))) {
     return res.status(404).json({ error: "Table not found." });
   }
   res.json({ tables: await listTables() });
+});
+
+// ---- Order management -------------------------------------------------------------------------
+
+const ORDER_SORTS = {
+  newest: { id: -1 },
+  oldest: { id: 1 },
+  highest: { total: -1, id: -1 },
+  lowest: { total: 1, id: -1 },
+};
+
+function escapeRegex(value) {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+async function orderStats() {
+  const grouped = await collection("orders").aggregate([{ $group: { _id: "$status", n: { $sum: 1 } } }]).toArray();
+  const byStatus = Object.fromEntries(grouped.map((g) => [g._id, g.n]));
+  const stats = { total: 0 };
+  for (const status of STATUSES) {
+    stats[status] = byStatus[status] || 0;
+    stats.total += stats[status];
+  }
+  return stats;
+}
+
+// Ids of orders that are still waiting to be accepted (used for "new order" alerts).
+async function newOrderIds() {
+  const rows = await collection("orders")
+    .find({ status: "received" }, { projection: { _id: 0, id: 1 } })
+    .sort({ id: -1 })
+    .limit(100)
+    .toArray();
+  return rows.map((row) => row.id);
+}
+
+async function tableNumbers() {
+  const rows = await collection("cafe_tables").find({}, { projection: { _id: 0, id: 1, number: 1 } }).toArray();
+  return new Map(rows.map((row) => [row.id, row]));
+}
+
+// GET /api/admin/orders/summary: counts and new-order ids only (cheap, polled by the admin page).
+router.get("/orders/summary", async (req, res) => {
+  const [stats, newIds] = await Promise.all([orderStats(), newOrderIds()]);
+  res.set("Cache-Control", "no-store");
+  res.json({ stats, new_order_ids: newIds });
+});
+
+// GET /api/admin/orders?search=&status=&type=&sort=&page=&limit=
+//   status: one status, or "active" (received + preparing + ready); type: dine-in | takeaway
+//   search: order number, customer name or phone
+router.get("/orders", async (req, res) => {
+  const q = req.query;
+  const one = (value) => (typeof value === "string" ? value.trim() : "");
+  const status = one(q.status);
+  const type = one(q.type);
+  const sort = one(q.sort) || "newest";
+  const search = one(q.search).slice(0, 60);
+
+  if (status && status !== "all" && status !== "active" && !isStatus(status)) {
+    return res.status(400).json({ error: "Unknown status filter." });
+  }
+  if (type && type !== "all" && !["dine-in", "takeaway"].includes(type)) {
+    return res.status(400).json({ error: "Unknown order type filter." });
+  }
+  if (!Object.hasOwn(ORDER_SORTS, sort)) {
+    return res.status(400).json({ error: "Unknown sort order." });
+  }
+  const limit = Math.min(Math.max(parseInt(q.limit, 10) || 20, 1), 100);
+  const page = Math.max(parseInt(q.page, 10) || 1, 1);
+
+  const and = [];
+  if (status === "active") and.push({ status: { $in: ACTIVE_STATUSES } });
+  else if (status && status !== "all") and.push({ status });
+  if (type && type !== "all") and.push({ order_type: type });
+  if (search) {
+    const pattern = new RegExp(escapeRegex(search), "i");
+    const any = [{ customer_name: pattern }, { phone: pattern }];
+    const number = /^#?(\d{1,12})$/.exec(search);
+    if (number) any.push({ id: Number(number[1]) });
+    and.push({ $or: any });
+  }
+  const filter = and.length ? { $and: and } : {};
+
+  const [rows, matching, stats, newIds, tables] = await Promise.all([
+    collection("orders")
+      .find(filter, { projection: { _id: 0 } })
+      .sort(ORDER_SORTS[sort])
+      .skip((page - 1) * limit)
+      .limit(limit)
+      .toArray(),
+    collection("orders").countDocuments(filter),
+    orderStats(),
+    newOrderIds(),
+    tableNumbers(),
+  ]);
+
+  res.set("Cache-Control", "no-store");
+  res.json({
+    orders: rows.map((order) => adminOrder(order, tables.get(order.table_id), null)),
+    total: matching,
+    page,
+    pageSize: limit,
+    stats,
+    new_order_ids: newIds,
+  });
+});
+
+async function loadAdminOrder(id) {
+  const order = await collection("orders").findOne({ id }, { projection: { _id: 0 } });
+  if (!order) return null;
+  const [table, customer] = await Promise.all([
+    order.table_id != null
+      ? collection("cafe_tables").findOne({ id: order.table_id }, { projection: { _id: 0, id: 1, number: 1 } })
+      : null,
+    collection("users").findOne({ id: order.user_id }, { projection: { _id: 0, email: 1 } }),
+  ]);
+  return adminOrder(order, table, customer);
+}
+
+// GET /api/admin/orders/:id
+router.get("/orders/:id", async (req, res) => {
+  const id = asId(req.params.id);
+  if (!id) return res.status(400).json({ error: "That is not a valid order number." });
+  const order = await loadAdminOrder(id);
+  if (!order) return res.status(404).json({ error: "Order not found." });
+  res.set("Cache-Control", "no-store");
+  res.json({ order });
+});
+
+// PATCH /api/admin/orders/:id/status   body: { status, note?, expectedStatus? }
+// The allowed moves live in orderStatus.js. `expectedStatus` is the status the admin was looking
+// at: if another admin changed the order meanwhile, nothing is changed and the reply is 409.
+router.patch("/orders/:id/status", async (req, res) => {
+  const id = asId(req.params.id);
+  if (!id) return res.status(400).json({ error: "That is not a valid order number." });
+
+  const body = req.body || {};
+  if (typeof body.status !== "string" || !isStatus(body.status)) {
+    return res.status(400).json({ error: `Status must be one of: ${STATUSES.join(", ")}.` });
+  }
+  let note = null;
+  if (body.note !== undefined && body.note !== null) {
+    if (typeof body.note !== "string") return res.status(400).json({ error: "The note must be text." });
+    note = body.note.trim();
+    if (note.length > 200) return res.status(400).json({ error: "The note is too long (200 characters max)." });
+    if (!note) note = null;
+  }
+  let expectedStatus = null;
+  if (body.expectedStatus !== undefined && body.expectedStatus !== null) {
+    if (typeof body.expectedStatus !== "string" || !isStatus(body.expectedStatus)) {
+      return res.status(400).json({ error: "expectedStatus is not a valid status." });
+    }
+    expectedStatus = body.expectedStatus;
+  }
+
+  const result = await orderService.changeOrderStatus(id, body.status, {
+    actor: { type: "admin", id: req.user.id },
+    note,
+    expectedStatus,
+  });
+
+  if (!result.ok) {
+    const current = result.order ? await loadAdminOrder(id) : null;
+    return res.status(result.status).json({ error: result.message, code: result.code, order: current });
+  }
+
+  const order = await loadAdminOrder(id);
+  const reply = { order };
+  if (!result.tableReleased) {
+    reply.warning =
+      `Order #${id} is ${STATUS_LABELS[order.status].toLowerCase()}, but its table could not be released automatically. ` +
+      "Open the Tables tab and press FREE.";
+  }
+  res.json(reply);
 });
 
 const IMAGE_PATH = /^\/[\w\-./]{1,200}$/;

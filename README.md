@@ -1,7 +1,7 @@
 # NUST Coffee Castle
 
-A cafe website: customers browse the menu, log in, order dine-in or takeaway. Dine-in guests pick a free table on a zoomable floor plan. The admin changes the menu and the promo banner, sees customers, their carts and
-orders, and frees tables.
+A cafe website: customers browse the menu, log in, order dine-in or takeaway. Dine-in guests pick a free table on a zoomable floor plan. Guests follow each order live (received, preparing, ready, completed). The admin manages incoming
+orders, changes the menu and the promo banner, sees customers and their carts, and frees tables.
 
 Built with React (Vite) for the website, Express for the server and MongoDB for the database.
 
@@ -32,6 +32,15 @@ Built with React (Vite) for the website, Express for the server and MongoDB for 
 
 If the page says it cannot reach the server, terminal 1 is not running.
 
+## Order tracking
+
+- Guests: **MY ORDERS** in the navigation (`/orders`) lists their orders with a progress tracker; after checkout
+  the **TRACK MY ORDER** button opens `/orders/<number>`. Pages update by themselves.
+- Admin: the **ORDERS** tab shows live statistics, search, filters and buttons to start, finish or cancel an
+  order. A badge on the tab counts new orders; sound and browser notifications are optional and off by default.
+- Completing or cancelling a dine-in order frees its table. Details, API and database fields: `DATABASE.md`.
+- Tests (in `server/`): `npm test`. Set `MONGODB_TEST_URI` to also run the MongoDB tests (see `DATABASE.md`).
+
 ## Accounts
 
 - Customers sign up on the **Login** page.
@@ -41,8 +50,11 @@ If the page says it cannot reach the server, terminal 1 is not running.
 
 ## Folders
 
-- `client/src/pages`: Home, Menu, Tables (floor plan), Cart, Login, Admin
-- `client/src/components/admin`: the four admin tabs (Customers, Tables, Menu, Promo banner)
+- `client/src/pages`: Home, Menu, Tables (floor plan), Cart, Orders (order tracking), Login, Admin
+- `client/src/components/admin`: the five admin tabs (Orders, Customers, Tables, Menu, Promo banner)
+- `client/src/components/orders`: progress tracker, order card and status badge shared by guests and admin
+- `server/orderStatus.js`: the order lifecycle rules (the only place that decides which status changes are allowed)
+- `server/orderService.js`: saves status changes and releases tables
 - `client/src/data/menuStore.js`: the only file that talks to the server about menu items
 - `server/routes`: the API (`public`, `auth`, `cart`, `orders`, `tables`, `admin`)
 - `server/tableLayout.js`: the 7 tables and where they sit on the floor plan
@@ -53,4 +65,4 @@ More about the database: see `DATABASE.md`.
 ## Not finished yet
 
 - "Pay by card (Stripe)" saves the order but does not charge a card.
-- The ORDER HISTORY link has no page yet.
+- Order tracking refreshes by polling every few seconds (no push messages).

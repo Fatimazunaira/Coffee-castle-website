@@ -5,13 +5,16 @@ import PromoEditor from "../components/admin/PromoEditor";
 import CustomersPanel from "../components/admin/CustomersPanel";
 import TablesPanel from "../components/admin/TablesPanel";
 import MenuPanel from "../components/admin/MenuPanel";
+import OrdersPanel from "../components/admin/OrdersPanel";
+import { useOrderAlerts } from "../components/admin/useOrderAlerts";
 
 // The tabs of the admin panel
 const tabs = [
-  { id: "customers", label: "CUSTOMERS", panel: <CustomersPanel /> },
-  { id: "tables", label: "TABLES", panel: <TablesPanel /> },
-  { id: "menu", label: "MENU", panel: <MenuPanel /> },
-  { id: "promo", label: "PROMO BANNER", panel: <PromoEditor /> },
+  { id: "orders", label: "ORDERS" },
+  { id: "customers", label: "CUSTOMERS" },
+  { id: "tables", label: "TABLES" },
+  { id: "menu", label: "MENU" },
+  { id: "promo", label: "PROMO BANNER" },
 ];
 
 // The admin page (/admin). Only admins may see it.
@@ -19,13 +22,22 @@ const tabs = [
 // refuses every /api/admin request that does not come from an admin.)
 function Admin() {
   const { user, loading } = useContext(AuthContext);
-  const [active, setActive] = useState("customers");
+  const [active, setActive] = useState("orders");
+  const isAdmin = Boolean(user && user.role === "admin");
+  // New-order alerts live here so the badge keeps working on every tab. While the ORDERS tab is
+  // open it feeds the alerts itself, so this page only polls on the other tabs.
+  const alerts = useOrderAlerts({ poll: isAdmin && active !== "orders" });
 
   if (loading) return null;
   if (!user) return <Navigate to="/login" state={{ from: "/admin" }} replace />;
   if (user.role !== "admin") return <Navigate to="/" replace />;
 
-  const current = tabs.find((tab) => tab.id === active);
+  let panel;
+  if (active === "orders") panel = <OrdersPanel alerts={alerts} />;
+  else if (active === "customers") panel = <CustomersPanel />;
+  else if (active === "tables") panel = <TablesPanel />;
+  else if (active === "menu") panel = <MenuPanel />;
+  else panel = <PromoEditor />;
 
   return (
     <section className="admin-page">
@@ -45,12 +57,20 @@ function Admin() {
             onClick={() => setActive(tab.id)}
           >
             {tab.label}
+            {tab.id === "orders" && alerts.newCount > 0 && (
+              <>
+                {" "}
+                <span className="new-tag" aria-label={`${alerts.newCount} new orders`}>
+                  {alerts.newCount}
+                </span>
+              </>
+            )}
           </button>
         ))}
       </div>
 
       {/* key makes the panel load fresh data every time you switch tabs */}
-      <div key={current.id}>{current.panel}</div>
+      <div key={active}>{panel}</div>
     </section>
   );
 }

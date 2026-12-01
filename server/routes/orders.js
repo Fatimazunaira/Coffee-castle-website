@@ -2,13 +2,15 @@ const express = require("express");
 const { collection, nextId } = require("../db");
 const { requireLogin } = require("../middleware/auth");
 const { checkLines } = require("../cartLines");
+const { ACTIVE_STATUSES, STATUS_LABELS } = require("../orderStatus");
+const { customerOrder } = require("../orderViews");
 
 const router = express.Router();
 
 // The guest's dine-in order that still holds a table, if any.
 function findActiveDineIn(userId) {
   return collection("orders").findOne(
-    { user_id: userId, order_type: "dine-in", status: "received", table_id: { $type: "number" } },
+    { user_id: userId, order_type: "dine-in", status: { $in: ACTIVE_STATUSES }, table_id: { $type: "number" } },
     { projection: { _id: 0, id: 1, table_id: 1 } }
   );
 }
@@ -102,6 +104,7 @@ router.post("/", requireLogin, async (req, res) => {
   }
 
   try {
+    const createdAt = new Date().toISOString();
     await collection("orders").insertOne({
       id: orderId,
       user_id: req.user.id,
@@ -112,7 +115,13 @@ router.post("/", requireLogin, async (req, res) => {
       total,
       status: "received",
       table_id: table ? table.id : null,
-      created_at: new Date().toISOString(),
+      created_at: createdAt,
+      status_updated_at: createdAt,
+      status_history: [
+        { from: null, status: "received", at: createdAt, actor_type: "customer", actor_id: req.user.id, note: null },
+      ],
+      // Marks an order that holds a table; removed when it is completed or cancelled.
+      ...(table ? { holds_table: true } : {}),
       items: lines.map((line) => ({
         menu_item_id: line.itemId,
         name: line.name,
@@ -138,7 +147,7 @@ router.post("/", requireLogin, async (req, res) => {
     const activeCount = await collection("orders").countDocuments({
       user_id: req.user.id,
       order_type: "dine-in",
-      status: "received",
+      status: { $in: ACTIVE_STATUSES },
       table_id: { $type: "number" },
     });
     if (activeCount > 1) {
@@ -158,8 +167,85 @@ router.post("/", requireLogin, async (req, res) => {
     orderId,
     total,
     orderType: body.orderType,
+    status: "received",
+    statusLabel: STATUS_LABELS.received,
     table: table ? { id: table.id, number: table.number } : null,
   });
+});
+
+// ---- Order tracking (the guest's own orders) ------------------------------------------------
+
+const GROUPS = {
+  active: { status: { $in: ACTIVE_STATUSES } },
+  completed: { status: "completed" },
+  cancelled: { status: "cancelled" },
+};
+
+async function tablesById() {
+  const rows = await collection("cafe_tables")
+    .find({}, { projection: { _id: 0, id: 1, number: 1 } })
+    .toArray();
+  return new Map(rows.map((row) => [row.id, row]));
+}
+
+// GET /api/orders?status=all|active|completed|cancelled&page=1&limit=20
+// Only the logged-in guest's own orders, newest first, plus counts for the filter tabs.
+router.get("/", requireLogin, async (req, res) => {
+  const group = typeof req.query.status === "string" ? req.query.status : "all";
+  if (group !== "all" && !Object.hasOwn(GROUPS, group)) {
+    return res.status(400).json({ error: "Unknown filter. Use all, active, completed or cancelled." });
+  }
+  const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 20, 1), 100);
+  const page = Math.max(parseInt(req.query.page, 10) || 1, 1);
+
+  const mine = { user_id: req.user.id };
+  const filter = group === "all" ? mine : { ...mine, ...GROUPS[group] };
+
+  const [rows, grouped, tables] = await Promise.all([
+    collection("orders")
+      .find(filter, { projection: { _id: 0 } })
+      .sort({ id: -1 })
+      .skip((page - 1) * limit)
+      .limit(limit)
+      .toArray(),
+    collection("orders").aggregate([{ $match: mine }, { $group: { _id: "$status", n: { $sum: 1 } } }]).toArray(),
+    tablesById(),
+  ]);
+
+  const byStatus = Object.fromEntries(grouped.map((g) => [g._id, g.n]));
+  const sum = (list) => list.reduce((total, status) => total + (byStatus[status] || 0), 0);
+  const counts = {
+    all: Object.values(byStatus).reduce((a, b) => a + b, 0),
+    active: sum(ACTIVE_STATUSES),
+    completed: byStatus.completed || 0,
+    cancelled: byStatus.cancelled || 0,
+  };
+
+  res.set("Cache-Control", "no-store");
+  res.json({
+    orders: rows.map((order) => customerOrder(order, tables.get(order.table_id))),
+    counts,
+    total: counts[group],
+    page,
+    pageSize: limit,
+  });
+});
+
+// GET /api/orders/:id
+// 404 both when the order does not exist and when it belongs to someone else, so nobody can
+// find out which order numbers exist.
+router.get("/:id", requireLogin, async (req, res) => {
+  const id = /^\d{1,12}$/.test(req.params.id) ? Number(req.params.id) : null;
+  const order = id
+    ? await collection("orders").findOne({ id, user_id: req.user.id }, { projection: { _id: 0 } })
+    : null;
+  if (!order) return res.status(404).json({ error: "We could not find that order." });
+
+  const table = order.table_id != null
+    ? await collection("cafe_tables").findOne({ id: order.table_id }, { projection: { _id: 0, id: 1, number: 1 } })
+    : null;
+  res.set("Cache-Control", "no-store");
+  res.json({ order: customerOrder(order, table) });
 });
 
 module.exports = router;

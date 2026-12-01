@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { api } from "../../api";
 import { formatDate, money } from "./format";
+import { isActive, statusLabel } from "../../orderStatus";
 
 // One customer: their details, what is in their cart, and their orders.
 function CustomerDetail({ customerId, onBack }) {
@@ -127,11 +128,11 @@ function CustomerDetail({ customerId, onBack }) {
                       ? "-"
                       : order.table_number
                         ? "Table " + order.table_number
-                        : order.status === "completed"
+                        : !isActive(order.status)
                           ? "-"
                           : "Waiting"}
                   </td>
-                  <td>{order.status}</td>
+                  <td>{statusLabel(order.status)}</td>
                   <td>{order.items.map((item) => item.qty + " x " + item.name + (item.details ? " (" + item.details + ")" : "")).join(", ")}</td>
                   <td>{money(order.total)}</td>
                 </tr>

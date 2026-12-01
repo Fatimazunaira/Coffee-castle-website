@@ -2,6 +2,8 @@ const { MongoClient } = require("mongodb");
 const bcrypt = require("bcryptjs");
 const { applyCollectionValidators } = require("./validators");
 const { TABLE_LAYOUT } = require("./tableLayout");
+const { ACTIVE_STATUSES } = require("./orderStatus");
+const { createOrderService } = require("./orderService");
 
 if (!process.env.MONGODB_URI) {
   throw new Error("MONGODB_URI is missing. Set it in server/.env.");
@@ -33,6 +35,16 @@ async function connect() {
   await client.connect();
   database = client.db();
 
+  // The database is the name at the end of MONGODB_URI (.../<name>?...). With no name MongoDB
+  // silently uses "test", and teammates with different names end up with separate databases.
+  if (database.databaseName === "test") {
+    throw new Error(
+      'MONGODB_URI has no database name (it would use "test"). Put one after the host, e.g. ' +
+        "mongodb+srv://user:pass@cluster.mongodb.net/coffee_castle?retryWrites=true&w=majority"
+    );
+  }
+  console.log(`Using MongoDB database "${database.databaseName}"`);
+
   await applyCollectionValidators(database);
 
   await Promise.all([
@@ -43,6 +55,9 @@ async function connect() {
     database.collection("cafe_tables").createIndex({ number: 1 }, { unique: true }),
     database.collection("orders").createIndex({ id: 1 }, { unique: true }),
     database.collection("orders").createIndex({ user_id: 1, id: -1 }),
+    // Order tracking: filter the admin list by status / type, newest first.
+    database.collection("orders").createIndex({ status: 1, id: -1 }),
+    database.collection("orders").createIndex({ order_type: 1, id: -1 }),
     database.collection("orders").createIndex({ order_type: 1, table_id: 1, id: 1 }),
     database.collection("carts").createIndex({ user_id: 1 }, { unique: true }),
     // One order can sit at only one table (several free tables with order_id: null are fine).
@@ -54,22 +69,45 @@ async function connect() {
 
   // One guest can have only ONE active dine-in order (so only one table) at a time.
   // MongoDB itself enforces this, so it holds even if the same person orders from two tabs
-  // or two phones at the same moment. "Active" = received and not yet completed by the admin.
+  // or two phones at the same moment. "Active" = received, preparing or ready (not completed or
+  // cancelled). The flag `holds_table: true` marks such an order; the order service removes it
+  // when the order is completed or cancelled. (A plain flag works in every MongoDB version's
+  // partial index, unlike a list of statuses.)
   try {
+    // The previous version of this index only knew the status "received": replace it.
+    await database.collection("orders").dropIndex("one_active_dine_in_per_user").catch(() => {});
+    // Orders from before status tracking: mark the ones that are still active.
+    await database.collection("orders").updateMany(
+      {
+        order_type: "dine-in",
+        status: { $in: ACTIVE_STATUSES },
+        table_id: { $type: "number" },
+        holds_table: { $exists: false },
+      },
+      { $set: { holds_table: true } }
+    );
     await database.collection("orders").createIndex(
       { user_id: 1 },
       {
         unique: true,
-        name: "one_active_dine_in_per_user",
-        partialFilterExpression: { order_type: "dine-in", status: "received", table_id: { $type: "number" } },
+        name: "one_active_table_per_user",
+        partialFilterExpression: { holds_table: true },
       }
     );
   } catch (err) {
     console.warn(
       "Could not create the 'one active dine-in order per guest' index. " +
-        "Some guest probably has two active dine-in orders already; complete one of them in the admin Tables tab and restart.",
+        "Some guest probably has two active dine-in orders already; complete one of them in the admin Orders tab and restart.",
       err.message
     );
+  }
+
+  // A table must never stay occupied by a completed or cancelled order.
+  try {
+    const released = await createOrderService((name) => database.collection(name)).reconcileTables();
+    if (released > 0) console.log(`Released ${released} table(s) still held by finished orders.`);
+  } catch (err) {
+    console.warn("Could not check tables against finished orders:", err.message);
   }
 
   await seedDefaults();
