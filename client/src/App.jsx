@@ -11,6 +11,7 @@ import Admin from "./pages/Admin";
 import Login from "./pages/Login";
 import Tables from "./pages/Tables";
 import Payment from "./pages/Payment";
+import OrderHistory from "./pages/OrderHistory";
 
 function App() {
   const [ready, setReady] = useState(false);
@@ -41,6 +42,7 @@ function App() {
             <Route path="/login" element={<Login />} />
             <Route path="/admin" element={<Admin />} />
             <Route path="/payment" element={<Payment />} />
+            <Route path="/orders" element={<OrderHistory />} />
           </Routes>
           <Footer />
         </>

@@ -1653,3 +1653,103 @@ a {
   margin-bottom: 12px;
   padding: 12px;
 }
+
+/* Order History page. Change the colors here to match your site. */
+
+.history-page {
+  max-width: 700px;
+  margin: 0 auto;
+  padding: 130px 20px 60px;
+}
+
+.history-small {
+  letter-spacing: 3px;
+  font-size: 13px;
+  color: #8a6a4f;
+  text-align: center;
+}
+
+.history-title {
+  text-align: center;
+  font-size: 40px;
+  margin: 8px 0 30px;
+}
+
+.history-message {
+  text-align: center;
+  padding: 40px 0;
+}
+
+.order-card {
+  background: #fffaf5;
+  border: 1px solid #e6d5c3;
+  border-radius: 12px;
+  padding: 22px;
+  margin-bottom: 20px;
+}
+
+.order-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 10px;
+}
+
+.order-number {
+  font-weight: bold;
+  font-size: 18px;
+}
+
+.order-date {
+  font-size: 14px;
+  color: #8a6a4f;
+}
+
+.order-info {
+  text-transform: capitalize;
+  color: #6f4e37;
+  margin-bottom: 10px;
+}
+
+.order-items {
+  margin: 0 0 14px 18px;
+  padding: 0;
+  line-height: 1.8;
+}
+
+.order-total {
+  border-top: 1px solid #e6d5c3;
+  padding-top: 12px;
+  font-weight: bold;
+  text-align: right;
+}
+
+/* The small status badge */
+.order-status {
+  padding: 5px 14px;
+  border-radius: 20px;
+  font-size: 13px;
+  text-transform: capitalize;
+  background: #eee;
+  color: #444;
+}
+
+.order-status.placed {
+  background: #e8f0fe;
+  color: #1a56c4;
+}
+
+.order-status.preparing {
+  background: #fff3cd;
+  color: #8a6100;
+}
+
+.order-status.ready {
+  background: #d9f2e0;
+  color: #1c7a3a;
+}
+
+.order-status.completed {
+  background: #6f4e37;
+  color: #ffffff;
+}
