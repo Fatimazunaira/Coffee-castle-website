@@ -1605,3 +1605,51 @@ a {
     font-size: 36px;
   }
 }
+
+.payment-page {
+  padding-top: 120px;
+  padding-bottom: 60px;
+  max-width: 420px;
+  margin: 0 auto;
+}
+
+.payment-page h2 {
+  margin-bottom: 20px;
+}
+
+.payment-page form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.payment-page input,
+.payment-page select {
+  padding: 10px;
+  font-size: 16px;
+  border: 1px solid #999;
+  border-radius: 6px;
+}
+
+.payment-page button {
+  padding: 12px;
+  font-size: 16px;
+  background-color: #162240;
+  color: white;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.payment-page {
+  max-width: 420px;
+  margin: 120px auto 60px;
+  padding: 0 20px;
+}
+
+.payment-page input {
+  display: block;
+  width: 100%;
+  margin-bottom: 12px;
+  padding: 12px;
+}

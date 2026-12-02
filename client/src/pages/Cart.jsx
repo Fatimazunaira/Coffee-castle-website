@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { CartContext } from "../context/CartContext";
 import { AuthContext } from "../context/AuthContext";
 import { TableChoiceContext } from "../context/TableChoiceContext";
+import { useNavigate } from "react-router-dom";
 import { api } from "../api";
 
 function Cart() {
@@ -10,6 +11,7 @@ function Cart() {
     useContext(CartContext);
   const { user, loading } = useContext(AuthContext);
   const { chosen, clear: clearTable } = useContext(TableChoiceContext);
+  const navigate = useNavigate();
 
   const [orderType, setOrderType] = useState("dine-in");
   const [payment, setPayment] = useState("counter");
@@ -237,16 +239,27 @@ function Cart() {
             <span>Total</span>
             <span>Rs. {total}</span>
           </div>
-
           {error && (
             <p className="form-error" role="alert">
               {error} {needsTable && <Link to="/tables">Choose a table</Link>}
             </p>
           )}
 
-          <button type="submit" className="place-btn" disabled={busy || needsTable}>
-            {busy ? "PLACING…" : "PLACE ORDER"}
-          </button>
+         {payment === "stripe" ? (
+  <button
+    type="button"
+    className="place-btn"
+    disabled={needsTable}
+    onClick={() => navigate("/payment")}
+  >
+    PAY BY CARD
+  </button>
+) : (
+  <button type="submit" className="place-btn" disabled={busy || needsTable}>
+    {busy ? "PLACING…" : "PLACE ORDER"}
+  </button>
+)}
+
         </form>
       </div>
     </section>

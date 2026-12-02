@@ -105,7 +105,7 @@ function Navbar() {
     TABLES
   </Link>
 
-   <Link to="/cart" onClick={closeMenu}>
+  <Link to="/cart" onClick={closeMenu}>
     CART ({count})
   </Link>
 
@@ -113,6 +113,11 @@ function Navbar() {
     ORDER HISTORY
   </Link>
 
+  {user && (
+    <Link to="/payment" onClick={closeMenu}>
+      PAYMENT
+    </Link>
+  )}
 
   {user && user.role === "admin" && (
     <Link to="/admin" onClick={closeMenu}>
