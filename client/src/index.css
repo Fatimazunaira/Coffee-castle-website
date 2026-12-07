@@ -1753,3 +1753,8 @@ a {
   background: #6f4e37;
   color: #ffffff;
 }
+
+.order-status.received {
+  background: #e8f0fe;
+  color: #1a56c4;
+}

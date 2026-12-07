@@ -162,4 +162,33 @@ router.post("/", requireLogin, async (req, res) => {
   });
 });
 
+// GET /api/orders/mine
+// The logged-in guest's orders, newest first. Read-only: it changes nothing.
+router.get("/mine", requireLogin, async (req, res) => {
+  const orders = await collection("orders")
+    .find({ user_id: req.user.id }, { projection: { _id: 0 } })
+    .sort({ created_at: -1 })
+    .toArray();
+
+  const tables = await collection("cafe_tables")
+    .find({ shape: { $exists: true } }, { projection: { _id: 0, id: 1, number: 1 } })
+    .toArray();
+
+  const list = orders.map((order) => {
+    const table = tables.find((t) => t.id === order.table_id);
+    return {
+      id: order.id,
+      date: order.created_at ? order.created_at.slice(0, 10) : "",
+      orderType: order.order_type,
+      table: table ? table.number : null,
+      status: order.status,
+      total: order.total,
+      items: (order.items || []).map((item) => item.name + " x" + item.qty),
+    };
+  });
+
+  res.set("Cache-Control", "no-store");
+  res.json(list);
+});
+
 module.exports = router;

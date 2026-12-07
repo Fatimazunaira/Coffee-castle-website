@@ -1,13 +1,10 @@
 import { useState, useEffect } from "react";
+import { api } from "../api";
 
-// Set this to false when your teammate gives you the real server route
-const USE_FAKE_DATA = true;
+// true = show the 3 sample orders below. false = show real orders from the server.
+const USE_FAKE_DATA = false;
 
-// Only used when USE_FAKE_DATA is false. CHANGE these to match the server.
-const API_URL = "http://localhost:5000";
-const TOKEN_KEY = "token";
-
-// Fake orders, just so the page has something to show
+// Sample orders, only used when USE_FAKE_DATA is true
 const fakeOrders = [
   {
     id: "1003",
@@ -44,7 +41,7 @@ function OrderHistory() {
 
   useEffect(() => {
     async function loadOrders() {
-      // Use the fake list
+      // Use the sample list
       if (USE_FAKE_DATA) {
         setOrders(fakeOrders);
         return;
@@ -52,32 +49,14 @@ function OrderHistory() {
 
       // Use the real server
       try {
-        const token = localStorage.getItem(TOKEN_KEY);
-
-        if (!token) {
-          setMessage("Please log in to see your orders.");
-          return;
-        }
-
-        const response = await fetch(API_URL + "/api/orders/mine", {
-          headers: { Authorization: "Bearer " + token },
-        });
-
-        if (!response.ok) {
-          setMessage("Could not load your orders.");
-          return;
-        }
-
-        const data = await response.json();
-
+        const data = await api("/api/orders/mine");
         if (data.length === 0) {
           setMessage("You have no orders yet.");
           return;
         }
-
         setOrders(data);
       } catch (error) {
-        setMessage("Server is not reachable. Is it running?");
+        setMessage("Please log in to see your orders.");
       }
     }
 
