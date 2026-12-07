@@ -11,6 +11,7 @@ import Admin from "./pages/Admin";
 import Login from "./pages/Login";
 import Tables from "./pages/Tables";
 import Orders from "./pages/Orders";
+import Payment from "./pages/Payment";
 
 function App() {
   const [ready, setReady] = useState(false);
@@ -38,6 +39,7 @@ function App() {
             <Route path="/menu" element={<Menu />} />
             <Route path="/tables" element={<Tables />} />
             <Route path="/cart" element={<Cart />} />
+            <Route path="/payment" element={<Payment />} />
             <Route path="/orders" element={<Orders />} />
             <Route path="/orders/:orderId" element={<Orders />} />
             <Route path="/login" element={<Login />} />
