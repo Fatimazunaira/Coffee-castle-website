@@ -105,9 +105,17 @@ function Navbar() {
     TABLES
   </Link>
 
-   <Link to="/cart" onClick={closeMenu}>
+   {!(user && user.role === "admin") && (
+  <Link to="/cart" onClick={closeMenu}>
     CART ({count})
   </Link>
+)}
+
+{user && user.role !== "admin" && (
+  <Link to="/payment" onClick={closeMenu}>
+    PAYMENT
+  </Link>
+)}
 
   {!(user && user.role === "admin") && (
     <Link to="/orders" onClick={closeMenu}>
