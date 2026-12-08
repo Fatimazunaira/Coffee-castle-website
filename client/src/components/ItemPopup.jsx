@@ -1,5 +1,5 @@
 import { useContext, useEffect, useState } from "react";
-import { CartContext } from "../context/CartContext";
+import { CartContext } from "../context/CartContextValue";
 import { DRINK_OPTIONS } from "../data/menuOptions";
 import "../menu.css";
 

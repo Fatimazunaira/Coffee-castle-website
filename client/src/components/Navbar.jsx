@@ -1,6 +1,6 @@
 import { useState, useEffect, useContext } from "react";
 import { Link } from "react-router-dom";
-import { CartContext } from "../context/CartContext";
+import { CartContext } from "../context/CartContextValue";
 import { AuthContext } from "../context/AuthContext";
 import { TableChoiceContext } from "../context/TableChoiceContext";
 

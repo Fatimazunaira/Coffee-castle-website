@@ -1,8 +1,7 @@
-import { createContext, useContext, useEffect, useState } from "react";
+import { useContext, useEffect, useState } from "react";
 import { api } from "../api";
 import { AuthContext } from "./AuthContext";
-
-export const CartContext = createContext();
+import { CartContext } from "./CartContextValue";
 
 export function CartProvider({ children }) {
   const { user } = useContext(AuthContext);
@@ -81,6 +80,31 @@ export function CartProvider({ children }) {
     }
   }
 
+  // Add several lines at once (used by "Order again" on the My Orders page).
+  // One state update for all of them, so none are lost; same line = quantities add up (max 50).
+  function addManyToCart(newItems) {
+    setItems((current) => {
+      const merged = current.map((item) => ({ ...item }));
+      for (const wanted of newItems) {
+        const same = merged.find((item) => item.id === wanted.id);
+        if (same) {
+          same.qty = Math.min(same.qty + wanted.qty, 50);
+        } else {
+          merged.push({
+            id: wanted.id,
+            name: wanted.name,
+            price: wanted.price,
+            details: wanted.details,
+            itemId: wanted.itemId,
+            options: wanted.options,
+            qty: Math.min(wanted.qty, 50),
+          });
+        }
+      }
+      return merged;
+    });
+  }
+
   // Make the quantity bigger (+1) or smaller (-1)
   function changeQty(id, amount) {
     const updated = items.map((item) => {
@@ -114,6 +138,7 @@ export function CartProvider({ children }) {
     total,
     count,
     addToCart,
+    addManyToCart,
     changeQty,
     removeItem,
     clearCart,
