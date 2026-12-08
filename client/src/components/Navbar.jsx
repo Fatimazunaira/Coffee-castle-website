@@ -109,6 +109,12 @@ function Navbar() {
     CART ({count})
   </Link>
 
+  {user && (
+  <Link to="/payment" onClick={closeMenu}>
+    PAYMENT
+  </Link>
+)}
+
   {!(user && user.role === "admin") && (
     <Link to="/orders" onClick={closeMenu}>
       MY ORDERS
