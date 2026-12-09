@@ -92,3 +92,42 @@ export const ACTION_LABEL = {
   completed: "COMPLETE ORDER",
   cancelled: "CANCEL ORDER",
 };
+
+// Group orders by the month they were created.
+export function groupByMonth(orders) {
+  const groups = new Map();
+
+  for (const order of orders) {
+    const date = new Date(order.created_at);
+    const valid = order.created_at && !Number.isNaN(date.getTime());
+
+    const key = valid
+      ? `${date.getFullYear()}-${date.getMonth()}`
+      : "unknown";
+
+    if (!groups.has(key)) {
+      groups.set(key, {
+        label: valid
+          ? date.toLocaleDateString([], {
+              month: "long",
+              year: "numeric",
+            })
+          : "Date unavailable",
+        orders: [],
+      });
+    }
+
+    groups.get(key).orders.push(order);
+  }
+
+  return Array.from(groups.values());
+}
+
+// Message displayed after attempting to reorder.
+export function reorderMessage(result) {
+  if (result.items && result.items.length > 0) {
+    return "Your previous order items have been added to your cart.";
+  }
+
+  return "No items from your previous order are available.";
+}
