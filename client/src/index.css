@@ -39,6 +39,31 @@ a {
   margin-left: 30px;
 }
 
+/* Hamburger menu */
+.burger {
+  display: none;
+  background: none;
+  border: none;
+  cursor: pointer;
+  padding: 5px;
+}
+
+.burger span {
+  display: block;
+  width: 25px;
+  height: 3px;
+  margin: 5px 0;
+  background-color: var(--dark);
+  border-radius: 3px;
+}
+
+.nav-links {
+  display: flex;
+  align-items: center;
+}
+
+
+
 /* ---------- Hero ---------- */
 .hero {
   padding-top: 110px;
@@ -799,12 +824,42 @@ a {
   }
 
   /* top bar */
-  .navbar {
-    padding: 14px 20px;
-    font-size: 16px;
-    flex-wrap: wrap;
-    row-gap: 6px;
-  }
+ .navbar {
+  padding: 14px 20px;
+  font-size: 16px;
+  flex-wrap: wrap;
+  row-gap: 6px;
+}
+
+/* Show hamburger on mobile */
+.burger {
+  display: block;
+  margin-left: auto;
+}
+
+/* Hide navigation until hamburger is clicked */
+.nav-links {
+  display: none;
+  flex-direction: column;
+  align-items: flex-start;
+  width: 100%;
+  gap: 18px;
+  padding: 15px 0;
+}
+
+/* Show navigation when menu is open */
+.nav-links.open {
+  display: flex;
+}
+
+.navbar nav a {
+  margin-left: 0;
+  font-size: 14px;
+}
+
+.nav-links button {
+  font-size: 14px;
+}
 
   .navbar nav a {
     margin-left: 14px;
@@ -1672,3 +1727,5 @@ a {
     font-size: 36px;
   }
 }
+
+
