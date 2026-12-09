@@ -263,46 +263,53 @@ function OrderList({ logout }) {
         <Summary summary={summary} />
         <ReorderNotice notice={notice} onDismiss={dismiss} />
 
-        <div className="history-controls">
-          <label className="history-field history-search">
-            <span>Search</span>
-            <input
-              type="search"
-              value={searchText}
-              placeholder="Order number or item, e.g. latte"
-              maxLength={60}
-              onChange={(event) => setSearchText(event.target.value)}
-            />
-          </label>
-          <label className="history-field">
-            <span>From</span>
-            <input type="date" value={from} max={to || undefined} onChange={changeDate(setFrom)} />
-          </label>
-          <label className="history-field">
-            <span>To</span>
-            <input type="date" value={to} min={from || undefined} onChange={changeDate(setTo)} />
-          </label>
-          {(filtersOn || searchText) && (
-            <button type="button" className="btn-small" onClick={clearFilters}>
-              CLEAR
-            </button>
-          )}
-        </div>
+        
+<div className="history-filter-box">
+  <div className="history-controls">
+    <label className="history-field history-search">
+      <span>Search</span>
+      <input
+        type="search"
+        value={searchText}
+        placeholder="Order number or item, e.g. latte"
+        maxLength={60}
+        onChange={(event) => setSearchText(event.target.value)}
+      />
+    </label>
 
-        <div className="orders-filters" role="group" aria-label="Filter orders">
-          {FILTERS.map((f) => (
-            <button
-              key={f.id}
-              type="button"
-              aria-pressed={filter === f.id}
-              className={filter === f.id ? "tab-btn active" : "tab-btn"}
-              onClick={() => pick(f.id)}
-            >
-              {f.label.toUpperCase()}
-              {counts && <span className="filter-count"> ({counts[f.id]})</span>}
-            </button>
-          ))}
-        </div>
+    <label className="history-field">
+      <span>From</span>
+      <input type="date" value={from} max={to || undefined} onChange={changeDate(setFrom)} />
+    </label>
+
+    <label className="history-field">
+      <span>To</span>
+      <input type="date" value={to} min={from || undefined} onChange={changeDate(setTo)} />
+    </label>
+
+    {(filtersOn || searchText) && (
+      <button type="button" className="btn-small" onClick={clearFilters}>
+        CLEAR
+      </button>
+    )}
+  </div>
+
+  <div className="orders-filters" role="group" aria-label="Filter orders">
+    {FILTERS.map((f) => (
+      <button
+        key={f.id}
+        type="button"
+        aria-pressed={filter === f.id}
+        className={filter === f.id ? "tab-btn active" : "tab-btn"}
+        onClick={() => pick(f.id)}
+      >
+        {f.label.toUpperCase()}
+        {counts && <span className="filter-count"> ({counts[f.id]})</span>}
+      </button>
+    ))}
+  </div>
+</div>
+
 
         {error && data && (
           <p className="form-error" role="alert">
