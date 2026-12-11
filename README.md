@@ -62,7 +62,3 @@ If the page says it cannot reach the server, terminal 1 is not running.
 
 More about the database: see `DATABASE.md`.
 
-## Not finished yet
-
-- "Pay by card (Stripe)" saves the order but does not charge a card.
-- Order tracking refreshes by polling every few seconds (no push messages).
